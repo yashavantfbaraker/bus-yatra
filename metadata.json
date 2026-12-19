@@ -1,0 +1,6 @@
+{
+  "name": "WHERE IS MY BUS?",
+  "description": "Smart public transportation platform for Mysuru, Karnataka and India with live map tracking, journey planning, transparent passenger capacity, QR ticketing, wallet, trilingual AI travel assistant, and role-based driver, conductor, operator, and admin consoles.",
+  "requestFramePermissions": ["geolocation", "microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

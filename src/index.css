@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+    --font-body: "DM Sans", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --canvas: #f7f8fa;
+    --surface: #ffffff;
+    --surface-subtle: #eff2f5;
+    --border-hairline: #dce3ea;
+    --ink: #0f172a;
+    --ink-muted: #526171;
+    --accent: #0f3d5e;
+    --accent-hover: #0a2d47;
+    --transit-ok: #0d7a5f;
+    --transit-warn: #b45309;
+    --transit-crit: #b91c1c;
+  }
+
+  .dark {
+    --canvas: #0b1218;
+    --surface: #111b24;
+    --surface-subtle: #172430;
+    --border-hairline: #233342;
+    --ink: #e8eff5;
+    --ink-muted: #93a6b8;
+    --accent: #59a9e6;
+    --accent-hover: #7bc0f2;
+    --transit-ok: #34d399;
+    --transit-warn: #fbbf24;
+    --transit-crit: #f87171;
+  }
+
+  html {
+    font-family: var(--font-body);
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  html.large-text {
+    font-size: 112.5%;
+  }
+
+  html.high-contrast {
+    --border-hairline: #334155;
+    --ink-muted: #1e293b;
+  }
+
+  html.dark.high-contrast {
+    --border-hairline: #94a3b8;
+    --ink-muted: #e2e8f0;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.35);
+  border-radius: 3px;
+}

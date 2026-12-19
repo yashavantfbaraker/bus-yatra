@@ -1,0 +1,271 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'yashavantfbaraker@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 200
+        && data.role in ['passenger', 'driver', 'conductor', 'operator', 'admin']
+        && data.walletBalance is number && data.walletBalance >= 0 && data.walletBalance <= 100000
+        && data.language in ['en', 'kn', 'hi']
+        && data.locationConsent is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.itemType in ['stop', 'route', 'bus']
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 80 && data.itemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedJourney(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.fromStopId is string && data.fromStopId.size() >= 1 && data.fromStopId.size() <= 80 && data.fromStopId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.toStopId is string && data.toStopId.size() >= 1 && data.toStopId.size() <= 80 && data.toStopId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWalletTx(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.txType in ['topup', 'ticket_debit', 'refund']
+        && data.amount is number && data.amount > 0 && data.amount <= 50000
+        && data.status in ['completed', 'pending', 'failed']
+        && data.reference is string && data.reference.size() <= 120
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 4 && data.idempotencyKey.size() <= 128 && data.idempotencyKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.ticketId is string && data.ticketId.size() >= 1 && data.ticketId.size() <= 80 && data.ticketId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.routeId is string && data.routeId.size() >= 1 && data.routeId.size() <= 64 && data.routeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.busId is string && data.busId.size() >= 1 && data.busId.size() <= 64 && data.busId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.fromStopName is string && data.fromStopName.size() <= 120
+        && data.toStopName is string && data.toStopName.size() <= 120
+        && data.fare is number && data.fare >= 0 && data.fare <= 5000
+        && data.passengers is number && data.passengers >= 1 && data.passengers <= 10
+        && data.qrToken is string && data.qrToken.size() <= 512
+        && data.status in ['active', 'validated', 'cancelled', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.category in ['delay', 'overcrowding', 'lost_property', 'safety', 'cleanliness', 'other']
+        && data.busNumber is string && data.busNumber.size() <= 40
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 800
+        && data.status in ['open', 'reviewing', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.routeId is string && data.routeId.size() >= 1 && data.routeId.size() <= 64 && data.routeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDisruption(data) {
+      return data.routeId is string && data.routeId.size() >= 1 && data.routeId.size() <= 64 && data.routeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.severity in ['info', 'delay', 'detour', 'cancelled']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 && data.actorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 100
+        && data.target is string && data.target.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'role', 'walletBalance', 'language', 'locationConsent', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'role', 'walletBalance', 'language', 'locationConsent', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && (incoming().role == 'passenger' || isAdmin())
+        && incoming().walletBalance == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().walletBalance == existing().walletBalance
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'language', 'locationConsent', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /favorites/{favId} {
+        allow get: if isValidId(userId) && isValidId(favId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isVerified() && isValidId(userId) && isValidId(favId) && isOwner(userId)
+          && incoming().keys().hasAll(['userId', 'itemType', 'itemId', 'label', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'itemType', 'itemId', 'label', 'createdAt'])
+          && isValidFavorite(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(favId) && (isOwner(userId) || isAdmin());
+        allow update: if false;
+      }
+
+      match /savedJourneys/{journeyId} {
+        allow get: if isValidId(userId) && isValidId(journeyId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isVerified() && isValidId(userId) && isValidId(journeyId) && isOwner(userId)
+          && incoming().keys().hasAll(['userId', 'fromStopId', 'toStopId', 'label', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'fromStopId', 'toStopId', 'label', 'createdAt'])
+          && isValidSavedJourney(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(journeyId) && (isOwner(userId) || isAdmin());
+        allow update: if false;
+      }
+
+      match /walletTransactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isVerified() && isValidId(userId) && isValidId(txId) && isAdmin()
+          && incoming().keys().hasAll(['userId', 'txType', 'amount', 'status', 'reference', 'idempotencyKey', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'txType', 'amount', 'status', 'reference', 'idempotencyKey', 'createdAt'])
+          && isValidWalletTx(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+    }
+
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(ticketId)
+        && incoming().keys().hasAll(['ticketId', 'userId', 'routeId', 'busId', 'fromStopName', 'toStopName', 'fare', 'passengers', 'qrToken', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ticketId', 'userId', 'routeId', 'busId', 'fromStopName', 'toStopName', 'fare', 'passengers', 'qrToken', 'status', 'createdAt', 'updatedAt'])
+        && isValidTicket(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().ticketId == ticketId
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(ticketId) && isValidTicket(incoming())
+        && incoming().userId == existing().userId
+        && incoming().ticketId == existing().ticketId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(existing().userId)
+            && existing().status == 'active'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(complaintId)
+        && incoming().keys().hasAll(['userId', 'category', 'busNumber', 'description', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'category', 'busNumber', 'description', 'status', 'createdAt', 'updatedAt'])
+        && isValidComplaint(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(complaintId) && isValidComplaint(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.rating >= 1);
+      allow create: if isVerified() && isValidId(reviewId)
+        && incoming().keys().hasAll(['userId', 'routeId', 'rating', 'comment', 'createdAt'])
+        && incoming().keys().hasOnly(['userId', 'routeId', 'rating', 'comment', 'createdAt'])
+        && isValidReview(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /serviceDisruptions/{disruptionId} {
+      allow get: if isValidId(disruptionId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isVerified() && isValidId(disruptionId) && isAdmin()
+        && incoming().keys().hasAll(['routeId', 'severity', 'message', 'active', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['routeId', 'severity', 'message', 'active', 'createdAt', 'updatedAt'])
+        && isValidDisruption(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(disruptionId) && isAdmin()
+        && isValidDisruption(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'message', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(disruptionId);
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(logId)
+        && incoming().keys().hasAll(['actorUid', 'action', 'target', 'createdAt'])
+        && incoming().keys().hasOnly(['actorUid', 'action', 'target', 'createdAt'])
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
