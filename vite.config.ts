@@ -7,7 +7,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/bus-yatra/',
     plugins: [
+
       react(),
       tailwindcss(),
       VitePWA({
