@@ -125,7 +125,7 @@ function buildSnapshot(): PublicSnapshot {
     bus.gpsStatus = computeGpsFreshness(bus.lastGpsUpdateIso, bus.tripActive);
   }
   return {
-    city: 'Mysuru',
+    city: 'Karnataka (31 Districts)',
     state: 'Karnataka',
     country: 'India',
     demoNotice: DEMO_NOTICE,
@@ -173,7 +173,15 @@ app.use((_req, res, next) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, socket, head) => {
+  const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+  if (pathname === '/ws') {
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
+  }
+});
 
 function broadcast(event: { type: string; payload: unknown }) {
   const msg = JSON.stringify(event);
@@ -979,7 +987,12 @@ async function start() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        ws: { server, path: '/__vite_hmr' },
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server, path: '/__vite_hmr' },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

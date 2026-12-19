@@ -38,6 +38,8 @@ export interface BusStop {
   lng: number;
   amenities: string[];
   routeIds: string[];
+  district?: string;
+  region?: string;
 }
 
 export interface RouteStop {
@@ -65,6 +67,10 @@ export interface TransitRoute {
   isElectric: boolean;
   polyline: LatLng[];
   stops: RouteStop[];
+  region?: string;
+  serviceType?: string;
+  durationMinutes?: number;
+  departures?: string[];
 }
 
 export interface OccupancyState {

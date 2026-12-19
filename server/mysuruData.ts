@@ -1,3 +1,9 @@
+import {
+  buildKarnatakaBuses,
+  buildKarnatakaRoutes,
+  karnatakaOperators,
+  karnatakaStops,
+} from './karnatakaData.ts';
 import type {
   AuditLogRecord,
   BusState,
@@ -13,9 +19,9 @@ import type {
 export const MYSURU_CENTER = { lat: 12.3051, lng: 76.6551 };
 
 export const DEMO_NOTICE =
-  'Demo Mode: Sample Mysuru transit schedules, routes, and baseline bus positions are displayed for demonstration. Real driver-device GPS updates appear marked as Driver GPS when shared with consent.';
+  'Demo Mode: Representative Karnataka-wide bus timetables, routes across all 31 districts (KSRTC, BMTC, NWKRTC, KKRTC & private), and Mysuru city corridors are displayed for demonstration. Real driver-device GPS updates appear marked as Driver GPS when shared with consent.';
 
-export const initialOperators: TransitOperator[] = [
+const mysuruOperators: TransitOperator[] = [
   {
     id: 'op-ksrtc-mys',
     name: 'KSRTC Mysuru City Transport',
@@ -54,7 +60,9 @@ export const initialOperators: TransitOperator[] = [
   },
 ];
 
-export const initialStops: BusStop[] = [
+export const initialOperators: TransitOperator[] = [...mysuruOperators, ...karnatakaOperators];
+
+const mysuruStops: BusStop[] = [
   {
     id: 'stop-cbs',
     gtfsStopId: 'MYS_CBS_01',
@@ -292,7 +300,7 @@ export const initialStops: BusStop[] = [
 ];
 
 const stopById = (id: string): BusStop => {
-  const found = initialStops.find((s) => s.id === id);
+  const found = mysuruStops.find((s) => s.id === id);
   if (!found) throw new Error(`Missing seed stop: ${id}`);
   return found;
 };
@@ -315,7 +323,17 @@ const interpolateCoords = (stopIds: string[], subdivisions = 5): { lat: number; 
   return points;
 };
 
-export const initialRoutes: TransitRoute[] = [
+export const initialStops: BusStop[] = [
+  ...mysuruStops.map((s) => ({
+    ...s,
+    district: s.district || 'Mysuru',
+    region: s.region || 'Mysuru',
+    routeIds: [...s.routeIds],
+  })),
+  ...karnatakaStops.map((s) => ({ ...s, routeIds: [...s.routeIds] })),
+];
+
+const mysuruRoutes: TransitRoute[] = [
   {
     id: 'rt-101',
     code: '101 EV',
@@ -500,7 +518,33 @@ export const initialRoutes: TransitRoute[] = [
   },
 ];
 
-export function buildInitialBuses(): BusState[] {
+const statewideRoutes: TransitRoute[] = buildKarnatakaRoutes(initialStops);
+
+export const initialRoutes: TransitRoute[] = [
+  ...mysuruRoutes.map((rt) => ({
+    ...rt,
+    region: rt.region || 'Mysuru',
+    serviceType: rt.serviceType || (rt.isElectric ? 'Civic EV City' : 'City Ordinary'),
+    durationMinutes:
+      rt.durationMinutes ?? rt.stops[rt.stops.length - 1]?.scheduledMinutesFromStart ?? 30,
+    departures:
+      rt.departures ||
+      ['06:00', '06:30', '07:00', '07:45', '08:30', '09:30', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30', '21:00'],
+  })),
+  ...statewideRoutes,
+];
+
+// Auto-sync stop.routeIds across all Mysuru + Karnataka routes
+for (const rt of initialRoutes) {
+  for (const rs of rt.stops) {
+    const st = initialStops.find((s) => s.id === rs.stopId);
+    if (st && !st.routeIds.includes(rt.id)) {
+      st.routeIds.push(rt.id);
+    }
+  }
+}
+
+function buildMysuruBuses(): BusState[] {
   const now = Date.now();
   const isoAgo = (sec: number) => new Date(now - sec * 1000).toISOString();
 
@@ -860,6 +904,10 @@ export function buildInitialBuses(): BusState[] {
   ];
 }
 
+export function buildInitialBuses(): BusState[] {
+  return [...buildMysuruBuses(), ...buildKarnatakaBuses(statewideRoutes)];
+}
+
 export const initialDisruptions: ServiceDisruptionRecord[] = [
   {
     id: 'dis-401',
@@ -943,7 +991,7 @@ export const initialAuditLogs: AuditLogRecord[] = [
     actor: 'System Boot',
     role: 'admin',
     action: 'DEMO_DATASET_LOADED',
-    target: 'Mysuru Transit Sample (18 stops, 7 routes, 8 buses)',
+    target: `Karnataka Transit Sample (${initialStops.length} hubs/stops, ${initialRoutes.length} routes, 31 districts)`,
     createdAtIso: new Date().toISOString(),
   },
 ];

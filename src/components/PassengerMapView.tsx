@@ -81,6 +81,7 @@ export function PassengerMapView({
   const [query, setQuery] = useState('');
   const [listSection, setListSection] = useState<'buses' | 'stops' | 'routes'>('buses');
   const [operatorFilter, setOperatorFilter] = useState<string>('all');
+  const [regionFilter, setRegionFilter] = useState<string>('All Karnataka');
   const [crowdFilter, setCrowdFilter] = useState<string>('all');
   const [maxFareFilter, setMaxFareFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'status' | 'fare' | 'crowd'>('status');
@@ -157,6 +158,7 @@ export function PassengerMapView({
         const rt = rtMap[b.routeId];
         const op = opMap[b.operatorId];
         if (operatorFilter !== 'all' && b.operatorId !== operatorFilter) return false;
+        if (regionFilter !== 'All Karnataka' && rt?.region && rt.region !== regionFilter) return false;
         if (crowdFilter === 'low' && b.occupancy.crowdLevel !== 'low') return false;
         if (crowdFilter === 'seats' && (!b.occupancy.availableSeats || b.occupancy.availableSeats <= 0))
           return false;
@@ -168,6 +170,8 @@ export function PassengerMapView({
           b.destinationName.toLowerCase().includes(q) ||
           (rt?.code.toLowerCase().includes(q) ?? false) ||
           (rt?.name.toLowerCase().includes(q) ?? false) ||
+          (rt?.region?.toLowerCase().includes(q) ?? false) ||
+          (rt?.serviceType?.toLowerCase().includes(q) ?? false) ||
           (op?.name.toLowerCase().includes(q) ?? false) ||
           (op?.shortName.toLowerCase().includes(q) ?? false)
         );
@@ -183,19 +187,23 @@ export function PassengerMapView({
           st === 'live' ? 0 : st === 'delayed' ? 1 : st === 'stale' ? 2 : 3;
         return rank(a.gpsStatus) - rank(b.gpsStatus);
       });
-  }, [buses, query, operatorFilter, crowdFilter, maxFareFilter, sortBy, rtMap, opMap]);
+  }, [buses, query, operatorFilter, regionFilter, crowdFilter, maxFareFilter, sortBy, rtMap, opMap]);
 
   const filteredStops = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = stops.filter(
-      (st) =>
-        !q ||
+    const list = stops.filter((st) => {
+      if (regionFilter !== 'All Karnataka' && st.region && st.region !== regionFilter) return false;
+      if (!q) return true;
+      return (
         st.name.toLowerCase().includes(q) ||
         st.nameKn.toLowerCase().includes(q) ||
         st.nameHi.toLowerCase().includes(q) ||
         st.landmark.toLowerCase().includes(q) ||
+        (st.district?.toLowerCase().includes(q) ?? false) ||
+        (st.region?.toLowerCase().includes(q) ?? false) ||
         st.gtfsStopId.toLowerCase().includes(q)
-    );
+      );
+    });
     if (userLocation) {
       return [...list].sort(
         (a, b) =>
@@ -204,17 +212,24 @@ export function PassengerMapView({
       );
     }
     return list;
-  }, [stops, query, userLocation]);
+  }, [stops, query, regionFilter, userLocation]);
 
   const filteredRoutes = useMemo(() => {
     const q = query.trim().toLowerCase();
     return routes.filter((r) => {
       if (operatorFilter !== 'all' && r.operatorId !== operatorFilter) return false;
+      if (regionFilter !== 'All Karnataka' && r.region && r.region !== regionFilter) return false;
       if (maxFareFilter !== 'all' && r.baseFareInr > Number(maxFareFilter)) return false;
       if (!q) return true;
-      return r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q);
+      return (
+        r.code.toLowerCase().includes(q) ||
+        r.name.toLowerCase().includes(q) ||
+        (r.region?.toLowerCase().includes(q) ?? false) ||
+        (r.serviceType?.toLowerCase().includes(q) ?? false) ||
+        (opMap[r.operatorId]?.name.toLowerCase().includes(q) ?? false)
+      );
     });
-  }, [routes, query, operatorFilter, maxFareFilter]);
+  }, [routes, query, operatorFilter, regionFilter, maxFareFilter, opMap]);
 
   const selectedStop = selectedStopId ? stops.find((st) => st.id === selectedStopId) : null;
   const selectedBusLive = selectedBusId ? buses.find((b) => b.id === selectedBusId) : null;
@@ -419,6 +434,29 @@ export function PassengerMapView({
               {renderOccupancyMeter(selectedBusLive)}
             </div>
 
+            {rtMap[selectedBusLive.routeId]?.departures && (
+              <div className="space-y-1.5 pt-2 border-t border-[#DCE3EA] dark:border-[#233342]">
+                <h3 className="text-xs font-semibold text-[#0F172A] dark:text-[#E8EFF5]">
+                  Daily Timetable · {rtMap[selectedBusLive.routeId]?.serviceType || 'Bus Service'}
+                </h3>
+                <p className="text-[11px] text-[#526171] dark:text-[#93A6B8]">
+                  First {rtMap[selectedBusLive.routeId]?.firstBusTime} · Last{' '}
+                  {rtMap[selectedBusLive.routeId]?.lastBusTime} · Every{' '}
+                  {rtMap[selectedBusLive.routeId]?.frequencyMinutes} min (Sample schedule)
+                </p>
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {(rtMap[selectedBusLive.routeId]?.departures || []).slice(0, 14).map((t) => (
+                    <span
+                      key={t}
+                      className="px-1.5 py-0.5 rounded bg-[#EFF2F5] dark:bg-[#172430] font-mono text-[10px] text-[#0F172A] dark:text-[#E8EFF5] tabular-nums"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <button
               onClick={() => onBookForRoute(selectedBusLive.routeId, selectedBusLive.id)}
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0F3D5E] hover:bg-[#0A2D47] dark:bg-[#59A9E6] dark:hover:bg-[#7BC0F2] text-white dark:text-[#0B1218] text-sm font-semibold transition-colors"
@@ -533,10 +571,43 @@ export function PassengerMapView({
                   : ''}
               </p>
               <p className="text-xs text-[#526171] dark:text-[#93A6B8]">
+                {selectedStop.district ? `${selectedStop.district} (${selectedStop.region || 'Karnataka'}) · ` : ''}
                 {selectedStop.isTerminal ? 'Terminal Hub' : 'Stop'} · Amenities:{' '}
                 {selectedStop.amenities.join(', ')}
               </p>
             </div>
+
+            {selectedStop.routeIds.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-[#DCE3EA] dark:border-[#233342]">
+                <h3 className="text-xs font-semibold text-[#0F172A] dark:text-[#E8EFF5]">
+                  Route Timetables Serving This Hub
+                </h3>
+                <div className="space-y-2">
+                  {selectedStop.routeIds
+                    .map((rid) => rtMap[rid])
+                    .filter((rt): rt is TransitRoute => Boolean(rt))
+                    .slice(0, 6)
+                    .map((rt) => (
+                      <div
+                        key={rt.id}
+                        className="p-2 rounded-lg bg-[#F7F8FA] dark:bg-[#0B1218] border border-[#DCE3EA] dark:border-[#233342] text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-[#0F3D5E] dark:text-[#59A9E6]">
+                            {rt.code}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#526171] dark:text-[#93A6B8]">
+                            {rt.firstBusTime}–{rt.lastBusTime} · {rt.frequencyMinutes}m
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#0F172A] dark:text-[#E8EFF5] truncate">
+                          {rt.name}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2 pt-2 border-t border-[#DCE3EA] dark:border-[#233342]">
               <h3 className="text-xs font-semibold text-[#0F172A] dark:text-[#E8EFF5]">
@@ -642,7 +713,7 @@ export function PassengerMapView({
                           : 'text-[#526171] dark:text-[#93A6B8] hover:text-[#0F172A] dark:hover:text-[#E8EFF5]'
                       }`}
                     >
-                      {sec}
+                      {sec === 'routes' ? 'Timetables' : sec}
                     </button>
                   ))}
                 </div>
@@ -675,7 +746,28 @@ export function PassengerMapView({
               </div>
 
               {/* Compact Functional Filters */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={regionFilter}
+                  onChange={(e) => setRegionFilter(e.target.value)}
+                  aria-label="Filter by Karnataka region"
+                  className="px-2 py-1.5 rounded-md bg-[#F7F8FA] dark:bg-[#0B1218] border border-[#DCE3EA] dark:border-[#233342] text-xs text-[#0F172A] dark:text-[#E8EFF5]"
+                >
+                  {[
+                    'All Karnataka',
+                    'Mysuru',
+                    'Bengaluru',
+                    'Coastal',
+                    'North Karnataka',
+                    'Kalyana Karnataka',
+                    'Malnad',
+                    'Central',
+                  ].map((reg) => (
+                    <option key={reg} value={reg}>
+                      {reg === 'All Karnataka' ? 'All Karnataka (31)' : reg}
+                    </option>
+                  ))}
+                </select>
                 <select
                   value={operatorFilter}
                   onChange={(e) => setOperatorFilter(e.target.value)}
@@ -712,7 +804,7 @@ export function PassengerMapView({
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-[#526171] dark:text-[#93A6B8]">Max fare:</span>
-                {(['all', '10', '15', '25'] as const).map((f) => (
+                {(['all', '50', '200', '450'] as const).map((f) => (
                   <button
                     key={f}
                     onClick={() => setMaxFareFilter(f)}
@@ -832,28 +924,54 @@ export function PassengerMapView({
                         onSelectBus(b.id);
                       }
                     }}
-                    className="w-full text-left px-4 py-3.5 hover:bg-[#F7F8FA] dark:hover:bg-[#172430] transition-colors flex items-center justify-between gap-3"
+                    className="w-full text-left px-4 py-3.5 hover:bg-[#F7F8FA] dark:hover:bg-[#172430] transition-colors space-y-1.5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="font-mono text-xs font-bold text-white px-1.5 py-0.5 rounded"
-                          style={{ backgroundColor: rt.color }}
-                        >
-                          {rt.code}
-                        </span>
-                        <span className="text-sm font-semibold text-[#0F172A] dark:text-[#E8EFF5] truncate">
-                          {rt.name}
-                        </span>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="font-mono text-xs font-bold text-white px-1.5 py-0.5 rounded shrink-0"
+                            style={{ backgroundColor: rt.color }}
+                          >
+                            {rt.code}
+                          </span>
+                          <span className="text-sm font-semibold text-[#0F172A] dark:text-[#E8EFF5] truncate">
+                            {rt.name}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[#526171] dark:text-[#93A6B8] mt-0.5">
+                          {opMap[rt.operatorId]?.shortName} · {rt.serviceType || 'Express'} ·{' '}
+                          {rt.region || 'Karnataka'}
+                        </div>
+                        <div className="text-[11px] text-[#526171] dark:text-[#93A6B8]">
+                          First {rt.firstBusTime} – Last {rt.lastBusTime} · Every{' '}
+                          {rt.frequencyMinutes} min
+                          {rt.durationMinutes
+                            ? ` · ~${Math.floor(rt.durationMinutes / 60)}h ${rt.durationMinutes % 60}m`
+                            : ''}
+                        </div>
                       </div>
-                      <div className="text-xs text-[#526171] dark:text-[#93A6B8] mt-0.5">
-                        {opMap[rt.operatorId]?.shortName} · Every {rt.frequencyMinutes} min ·{' '}
-                        {rt.firstBusTime}–{rt.lastBusTime}
+                      <div className="font-mono text-sm font-semibold text-[#0F172A] dark:text-[#E8EFF5] shrink-0 tabular-nums">
+                        ₹{rt.baseFareInr}+
                       </div>
                     </div>
-                    <div className="font-mono text-sm font-semibold text-[#0F172A] dark:text-[#E8EFF5] shrink-0 tabular-nums">
-                      ₹{rt.baseFareInr}+
-                    </div>
+                    {rt.departures && rt.departures.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {rt.departures.slice(0, 8).map((tm) => (
+                          <span
+                            key={tm}
+                            className="px-1.5 py-0.5 rounded bg-[#EFF2F5] dark:bg-[#172430] font-mono text-[10px] text-[#0F172A] dark:text-[#E8EFF5] tabular-nums"
+                          >
+                            {tm}
+                          </span>
+                        ))}
+                        {rt.departures.length > 8 && (
+                          <span className="px-1.5 py-0.5 font-mono text-[10px] text-[#526171] dark:text-[#93A6B8]">
+                            +{rt.departures.length - 8} more
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </button>
                 ))}
             </div>
@@ -873,6 +991,8 @@ export function PassengerMapView({
             highlightedRouteId={highlightedRouteId}
             userLocation={userLocation}
             darkMode={darkMode}
+            activeRegion={regionFilter}
+            onRegionChange={setRegionFilter}
             onSelectBus={(id) => {
               onSelectStop(null);
               onSelectBus(id);
@@ -888,7 +1008,7 @@ export function PassengerMapView({
             <div className="max-w-4xl mx-auto space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-[#0F172A] dark:text-[#E8EFF5]">
-                  Mysuru Fleet Table ({filteredBuses.length})
+                  Karnataka Fleet & Timetables ({filteredBuses.length})
                 </h2>
                 <button
                   onClick={() => setViewMode('map')}

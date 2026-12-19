@@ -27,13 +27,13 @@ const TRANSIT_TOOLS = [
     type: 'function' as const,
     name: 'searchBusesAndRoutes',
     description:
-      'Search buses, routes, operators, fares, GPS status, and occupancy in Mysuru by route code, bus number, keyword, or operator.',
+      'Search buses, routes, operators (KSRTC, BMTC, NWKRTC, KKRTC, VRL, SRS, Civic EV), fares, timings, GPS status, and occupancy across Karnataka and Mysuru.',
     parameters: {
       type: 'object',
       properties: {
         query: {
           type: 'string',
-          description: 'Route number (e.g. 201, 101 EV, 305X), bus registration, destination, or operator name.',
+          description: 'Route number (e.g. AIR-MYS, KIA-9, VRL-NH48, 201), city/district (e.g. Hubballi, Mangaluru, Belagavi, Kalaburagi, Udupi, Ballari), bus registration, or operator.',
         },
       },
       required: ['query'],
@@ -42,13 +42,13 @@ const TRANSIT_TOOLS = [
   {
     type: 'function' as const,
     name: 'getStopDepartures',
-    description: 'Get upcoming buses, ETA estimates, confidence levels, and occupancy for a Mysuru bus stop.',
+    description: 'Get upcoming buses, scheduled timings, ETA estimates, confidence levels, and occupancy for any Karnataka district bus stand or Mysuru stop.',
     parameters: {
       type: 'object',
       properties: {
         stopQuery: {
           type: 'string',
-          description: 'Bus stop name such as Mysuru Palace, City Bus Stand, Railway Station, Infosys, KRS, Chamundi Hill.',
+          description: 'Bus stand or city name such as Bengaluru Majestic, Kempegowda Airport, Mysuru, Mangaluru, Udupi, Hubballi, Dharwad, Belagavi, Kalaburagi, Bidar, Ballari, Hosapete, Shivamogga, Hassan, Madikeri, Vijayapura.',
         },
       },
       required: ['stopQuery'],
@@ -57,12 +57,12 @@ const TRANSIT_TOOLS = [
   {
     type: 'function' as const,
     name: 'planJourney',
-    description: 'Plan direct and connecting bus journeys with fares and transfer details between two Mysuru stops.',
+    description: 'Plan direct and connecting bus journeys with fares and transfer details between any two stops or cities in Karnataka.',
     parameters: {
       type: 'object',
       properties: {
-        origin: { type: 'string', description: 'Starting bus stop or landmark.' },
-        destination: { type: 'string', description: 'Destination bus stop or landmark.' },
+        origin: { type: 'string', description: 'Starting bus stop, city, or district.' },
+        destination: { type: 'string', description: 'Destination bus stop, city, or district.' },
       },
       required: ['origin', 'destination'],
     },
@@ -88,13 +88,20 @@ function matchStop(stops: BusStop[], text: string): BusStop | null {
         s.nameKn.toLowerCase().includes(q) ||
         s.nameHi.toLowerCase().includes(q) ||
         s.landmark.toLowerCase().includes(q) ||
+        (s.district?.toLowerCase().includes(q) ?? false) ||
+        (s.region?.toLowerCase().includes(q) ?? false) ||
         s.id.toLowerCase() === q
     ) ||
     stops.find((s) =>
       q
         .split(/\s+/)
         .filter((w) => w.length >= 3)
-        .some((w) => s.name.toLowerCase().includes(w) || s.landmark.toLowerCase().includes(w))
+        .some(
+          (w) =>
+            s.name.toLowerCase().includes(w) ||
+            s.landmark.toLowerCase().includes(w) ||
+            (s.district?.toLowerCase().includes(w) ?? false)
+        )
     ) ||
     null
   );
@@ -151,15 +158,19 @@ function executeTool(name: string, args: Record<string, unknown>, ctx: TransitCo
         occupancyDisclaimer: b.occupancy.disclaimer,
       }));
     return {
-      dataNotice: 'DEMO_SAMPLE buses represent sample Mysuru transit data unless marked DRIVER_DEVICE_GPS.',
+      dataNotice: 'DEMO_SAMPLE buses and timetables represent sample Karnataka schedules across 31 districts unless marked DRIVER_DEVICE_GPS.',
       routes: matchedRoutes.map((r) => ({
         code: r.code,
         name: r.name,
+        region: r.region,
+        serviceType: r.serviceType,
         operator: opMap[r.operatorId]?.name,
         baseFareInr: r.baseFareInr,
         firstBus: r.firstBusTime,
         lastBus: r.lastBusTime,
+        durationMinutes: r.durationMinutes,
         frequencyMinutes: r.frequencyMinutes,
+        departures: r.departures ?? [],
         isElectric: r.isElectric,
       })),
       buses: matchedBuses,
@@ -171,10 +182,7 @@ function executeTool(name: string, args: Record<string, unknown>, ctx: TransitCo
     if (!stop) {
       return {
         found: false,
-        message: `No Mysuru stop matched "${String(args.stopQuery || '')}". Available stops include: ${stops
-          .slice(0, 8)
-          .map((s) => s.name)
-          .join(', ')}.`,
+        message: `No Karnataka stop matched "${String(args.stopQuery || '')}". Available hubs include: Bengaluru Majestic, Mysuru, Mangaluru, Udupi, Hubballi, Dharwad, Belagavi, Kalaburagi, Bidar, Ballari, Hosapete, Shivamogga, Hassan, Madikeri, Vijayapura, Karwar.`,
       };
     }
     const arrivals = buses
@@ -235,12 +243,12 @@ export async function runTransitAssistant(params: {
   const languageName =
     params.language === 'kn' ? 'Kannada (ಕನ್ನಡ)' : params.language === 'hi' ? 'Hindi (हिन्दी)' : 'English';
 
-  const systemInstruction = `You are the official transit travel assistant for "WHERE IS MY BUS?" in Mysuru, Karnataka, India.
+  const systemInstruction = `You are the official transit travel assistant for "WHERE IS MY BUS?" covering all 31 districts of Karnataka, India (KSRTC, BMTC, NWKRTC, KKRTC, Mysuru Civic EV, and private operators like VRL/SRS).
 ALWAYS reply clearly in ${languageName}. Keep replies concise, helpful, and structured with clean plain lines or short bullets.
 CRITICAL TRUTHFULNESS RULES:
-1. Only cite routes, stops, bus positions, ETAs, fares, and occupancy returned by your backend tools.
+1. Only cite routes, stops, departure timetables, bus positions, ETAs, fares, and occupancy returned by your backend tools.
 2. NEVER invent bus locations, live timings, fares, or seat counts. If a tool returns unavailable/offline/no match, explicitly state that data is unavailable.
-3. Always clearly note when data is from the demo/sample feed (DEMO_SAMPLE) versus a real Driver GPS device, and clearly distinguish "measured" vs "estimated" vs "unavailable" occupancy. Never infer physical occupancy from ticket sales.
+3. Always clearly note when schedules/buses are from representative demo/sample timetables (DEMO_SAMPLE) versus a real Driver GPS device, and clearly distinguish "measured" vs "estimated" vs "unavailable" occupancy. Never infer physical occupancy from ticket sales.
 4. For emergencies, remind riders to call 112 (Emergency) or 181 (Women Helpline).`;
 
   if (!process.env.GEMINI_API_KEY) {

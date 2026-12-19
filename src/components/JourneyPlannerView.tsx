@@ -62,7 +62,7 @@ export function JourneyPlannerView({
             Journey Planner
           </h1>
           <p className="text-sm text-[#526171] dark:text-[#93A6B8]">
-            Find direct and connecting Mysuru bus routes with walking links, transfer points, and fare estimates.
+            Find direct and connecting Karnataka & Mysuru bus routes with walking links, transfer points, and fare estimates.
           </p>
         </div>
         <button
@@ -184,7 +184,7 @@ export function JourneyPlannerView({
       {/* Results */}
       {hasSearched && sortedPlans.length === 0 ? (
         <div className="rounded-xl border border-[#DCE3EA] dark:border-[#233342] bg-white dark:bg-[#111B24] p-8 text-center text-sm text-[#526171] dark:text-[#93A6B8]">
-          No direct or 1-transfer connecting route found between {fromName} and {toName} in the current Mysuru dataset.
+          No direct or 1-transfer connecting route found between {fromName} and {toName} in the current Karnataka timetable dataset.
         </div>
       ) : (
         <div className="space-y-4">

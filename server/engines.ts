@@ -157,8 +157,9 @@ export function estimateBusArrival(
     etaConfidence = 'unavailable';
     etaLabel = 'Offline — ETA unavailable';
   } else {
-    const avgSpeed = bus.speedKmh && bus.speedKmh > 6 ? bus.speedKmh : 21;
-    const roadFactor = 1.28;
+    const defaultSpeed = distKm > 25 ? 52 : 21;
+    const avgSpeed = bus.speedKmh && bus.speedKmh > 6 ? bus.speedKmh : defaultSpeed;
+    const roadFactor = distKm > 25 ? 1.18 : 1.28;
     const est = Math.max(1, Math.round(((distKm * roadFactor) / avgSpeed) * 60));
     etaMinutes = est;
     if (freshStatus === 'live') {

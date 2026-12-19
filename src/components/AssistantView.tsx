@@ -18,20 +18,20 @@ interface AssistantViewProps {
 
 const SAMPLE_PROMPTS: Record<SupportedLanguage, string[]> = {
   en: [
-    'When is the next bus from Mysuru Palace to Chamundi Hill?',
-    'How crowded is the 101 EV Heritage Loop right now?',
-    'Plan a journey from Railway Station to Infosys Campus with fare.',
-    'Are there any service delays or disruptions today?',
+    'When is the next bus from Bengaluru to Hubballi or Mysuru?',
+    'Show Mangaluru to Udupi and Karwar bus timings and fares.',
+    'Plan a journey from Railway Station to Infosys Campus in Mysuru.',
+    'Are there any service delays or disruptions in Karnataka today?',
   ],
   kn: [
-    'ಮೈಸೂರು ಅರಮನೆಯಿಂದ ಚಾಮುಂಡಿ ಬೆಟ್ಟಕ್ಕೆ ಮುಂದಿನ ಬಸ್ ಯಾವಾಗ?',
+    'ಬೆಂಗಳೂರಿನಿಂದ ಮೈಸೂರು ಮತ್ತು ಹುಬ್ಬಳ್ಳಿಗೆ ಮುಂದಿನ ಬಸ್ ಯಾವಾಗ?',
+    'ಮಂಗಳೂರಿನಿಂದ ಉಡುಪಿ–ಕಾರವಾರ ಬಸ್ ವೇಳಾಪಟ್ಟಿ ತಿಳಿಸಿ.',
     '101 EV ಬಸ್‌ನಲ್ಲಿ ಈಗ ಜನಸಂದಣಿ ಹೇಗಿದೆ?',
-    'ರೈಲ್ವೆ ನಿಲ್ದಾಣದಿಂದ ಇನ್ಫೋಸಿಸ್ ಕ್ಯಾಂಪಸ್‌ಗೆ ಪ್ರಯಾಣ ಮತ್ತು ದರ ತಿಳಿಸಿ.',
   ],
   hi: [
-    'मैसूरु पैलेस से चामुंडी हिल के लिए अगली बस कब है?',
-    '101 EV बस में अभी कितनी भीड़ है?',
-    'क्या आज कोई रूट देरी या व्यवधान है?',
+    'बेंगलुरु से हुब्बल्ली या मैसूरु की अगली बस कब है?',
+    'मंगलुरु से उडुपी और कारवार का समय और किराया बताएं।',
+    'क्या आज कर्नाटक रूट में कोई देरी या व्यवधान है?',
   ],
 };
 
@@ -46,10 +46,10 @@ export function AssistantView({ language, onChangeLanguage }: AssistantViewProps
       role: 'assistant',
       text:
         language === 'kn'
-          ? 'ನಮಸ್ಕಾರ! ಮೈಸೂರು ಬಸ್ ಮಾರ್ಗಗಳು, ಅಂದಾಜು ಸಮಯ, ದರ ಮತ್ತು ಜನಸಂದಣಿ ಬಗ್ಗೆ ಕೇಳಿ. ಲಭ್ಯವಿರುವ ಡೆಮೊ ಅಥವಾ ಡ್ರೈವರ್ GPS ಡೇಟಾ ಆಧಾರದ ಮೇಲೆ ಮಾತ್ರ ಉತ್ತರಿಸುತ್ತೇನೆ.'
+          ? 'ನಮಸ್ಕಾರ! ಕರ್ನಾಟಕದ 31 ಜಿಲ್ಲೆಗಳು (KSRTC, BMTC, NWKRTC, KKRTC) ಮತ್ತು ಮೈಸೂರು ಸಿಟಿ ಬಸ್ ಮಾರ್ಗಗಳು, ವೇಳಾಪಟ್ಟಿ, ದರ ಮತ್ತು ಜನಸಂದಣಿ ಬಗ್ಗೆ ಕೇಳಿ.'
           : language === 'hi'
-          ? 'नमस्ते! मैसूरु बस रूट, अनुमानित समय, किराए और भीड़ की स्थिति के बारे में पूछें। मैं केवल उपलब्ध डेटा के आधार पर उत्तर दूँगा।'
-          : 'Hello! Ask me about Mysuru bus routes, stop departures, fares, disruptions, or crowd levels. I query live backend tools and will tell you directly if data is demo, estimated, or unavailable.',
+          ? 'नमस्ते! कर्नाटक के 31 जिलों (KSRTC, BMTC, NWKRTC, KKRTC) और मैसूरु सिटी बस रूट, समय-सारणी, किराए और भीड़ के बारे में पूछें।'
+          : 'Hello! Ask me about bus routes, daily timetables, fares, disruptions, or crowd levels across all 31 districts of Karnataka (KSRTC, BMTC, NWKRTC, KKRTC, VRL, SRS) and Mysuru city. I clearly flag demo timetables vs live Driver GPS.',
     },
   ]);
 
